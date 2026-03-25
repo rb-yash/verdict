@@ -2,13 +2,24 @@ import { useEffect } from "react";
 import { useAnalysisStore } from "../store";
 import { StatusBar } from "./StatusBar";
 import { ClaimCard } from "./ClaimCard";
+import type { NormalizedContent } from "@/types";
 
 export function SidePanel() {
-  const { status, currentUrl, progress, claims, verifications, summary, error, handleSSEEvent, setEnabled } = useAnalysisStore();
+  const {
+    status, currentUrl, progress, claims, verifications,
+    summary, error, handleSSEEvent, setEnabled, startAnalysis,
+  } = useAnalysisStore();
 
   useEffect(() => {
-    // Listen for messages from background SW
     const listener = (message: { type: string; payload: unknown }) => {
+      if (message.type === "ARTICLE_EXTRACTED") {
+        const content = message.payload as NormalizedContent;
+        startAnalysis(
+          content.metadata.url,
+          content.contentHash,
+          content.metadata.language ?? "en",
+        );
+      }
       if (message.type === "ANALYSIS_EVENT") {
         const evt = message.payload as { event: string; data: unknown };
         handleSSEEvent(evt.event, evt.data);
@@ -20,12 +31,21 @@ export function SidePanel() {
     };
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [handleSSEEvent, setEnabled]);
+  }, [handleSSEEvent, setEnabled, startAnalysis]);
 
   if (status === "idle") {
     return (
       <div style={{ padding: 16, textAlign: "center", color: "#6b7280" }}>
         <p>Open an article page to start fact-checking.</p>
+        <button
+          onClick={() => chrome.runtime.sendMessage({ type: "RETRY_ANALYSIS" })}
+          style={{
+            marginTop: 8, padding: "8px 16px", background: "#2563eb", color: "#fff",
+            border: "none", borderRadius: 6, cursor: "pointer", fontSize: 14,
+          }}
+        >
+          Analyze this page
+        </button>
       </div>
     );
   }
@@ -37,6 +57,15 @@ export function SidePanel() {
       {error && (
         <div style={{ padding: 12, background: "#fef2f2", color: "#dc2626", fontSize: 13 }}>
           {error}
+          <button
+            onClick={() => chrome.runtime.sendMessage({ type: "RETRY_ANALYSIS" })}
+            style={{
+              display: "block", marginTop: 8, padding: "6px 12px", background: "#dc2626", color: "#fff",
+              border: "none", borderRadius: 4, cursor: "pointer", fontSize: 12,
+            }}
+          >
+            Retry
+          </button>
         </div>
       )}
 

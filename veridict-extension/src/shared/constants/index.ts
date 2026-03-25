@@ -1,4 +1,4 @@
-export const BACKEND_URL = "http://localhost:8000";
+export const BACKEND_URL = "http://localhost:52419";
 export const ENABLED_STORAGE_KEY = "veridict_enabled";
 export const DOMAIN_OVERRIDES_KEY = "veridict_domain_overrides";
 export const RECENT_RESULTS_KEY = "veridict_recent_results";
