@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Veridict Settings</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 480px;
+        margin: 32px auto;
+        padding: 0 24px;
+        color: #111827;
+      }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      .subtitle { font-size: 13px; color: #6b7280; margin: 0 0 28px; }
+      .section { margin-bottom: 24px; }
+      label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #374151; }
+      .hint { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+      .hint a { color: #2563eb; }
+      input[type="text"], input[type="password"] {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 14px;
+        outline: none;
+      }
+      input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+      .row { display: flex; gap: 8px; align-items: center; }
+      .btn {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        cursor: pointer;
+        font-weight: 500;
+      }
+      .btn-primary { background: #2563eb; color: #fff; }
+      .btn-primary:hover { background: #1d4ed8; }
+      .btn-secondary { background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
+      .btn-secondary:hover { background: #e5e7eb; }
+      #status {
+        margin-top: 16px;
+        padding: 10px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        display: none;
+      }
+      #status.success { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; display: block; }
+      #status.error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; display: block; }
+      .version { font-size: 11px; color: #9ca3af; margin-top: 32px; }
+    </style>
+  </head>
+  <body>
+    <h1>Veridict Settings</h1>
+    <p class="subtitle">Enter your OpenAI API key to enable fact-checking.</p>
+
+    <div class="section">
+      <label for="openai-key">OpenAI API Key</label>
+      <div class="row">
+        <input type="password" id="openai-key" placeholder="sk-..." style="flex:1" />
+        <button class="btn btn-secondary" id="toggle-visibility">Show</button>
+      </div>
+      <p class="hint">Get your key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a></p>
+    </div>
+
+    <button class="btn btn-primary" id="save-btn">Save</button>
+
+    <div id="status"></div>
+
+    <div class="version" id="version"></div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

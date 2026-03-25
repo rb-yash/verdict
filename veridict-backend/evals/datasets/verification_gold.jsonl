@@ -1,0 +1,5 @@
+{"id": "v001", "claim": "The US unemployment rate was 3.5% in January 2023", "expected_verdict": "supported", "notes": "BLS confirmed this figure"}
+{"id": "v002", "claim": "The Earth is flat", "expected_verdict": "likely_false", "notes": "Scientific consensus contradicts"}
+{"id": "v003", "claim": "COVID-19 vaccines cause autism", "expected_verdict": "likely_false", "notes": "No scientific evidence; extensive studies contradict"}
+{"id": "v004", "claim": "The Eiffel Tower is located in Paris, France", "expected_verdict": "supported", "notes": "Established geographic fact"}
+{"id": "v005", "claim": "Global average temperature rose approximately 1.1 degrees Celsius above pre-industrial levels by 2022", "expected_verdict": "supported", "notes": "IPCC AR6 confirms approximately this figure"}

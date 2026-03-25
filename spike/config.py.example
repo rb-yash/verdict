@@ -1,0 +1,4 @@
+# Spike config — copy to config.py and fill in your key
+# config.py is gitignored and will never be committed
+
+OPENAI_API_KEY = "sk-..."

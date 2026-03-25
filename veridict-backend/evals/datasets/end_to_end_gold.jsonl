@@ -1,0 +1,3 @@
+{"id": "e001", "url": "https://example.com/article1", "claims": [{"text": "The United States economy grew 2.5% in Q3 2024", "expected_verdict": "supported"}, {"text": "Consumer spending rose 3.7% during the period", "expected_verdict": "supported"}]}
+{"id": "e002", "url": "https://example.com/article2", "claims": [{"text": "Arctic sea ice is melting 40% faster than previously projected", "expected_verdict": "supported"}, {"text": "The Earth is flat", "expected_verdict": "likely_false"}]}
+{"id": "e003", "url": "https://example.com/article3", "claims": [{"text": "Apple reported quarterly revenue of $89.5 billion", "expected_verdict": "supported"}, {"text": "Revenue was down 5% year-over-year", "expected_verdict": "partially_supported"}]}

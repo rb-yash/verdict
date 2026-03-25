@@ -1,0 +1,4 @@
+openai>=1.60.0,<2.0.0
+httpx>=0.28.0,<1.0.0
+readability-lxml>=0.8.0,<1.0.0
+lxml[html_clean]>=5.0.0

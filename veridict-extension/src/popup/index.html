@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Veridict</title>
+    <style>
+      body { font-family: system-ui, sans-serif; width: 240px; padding: 16px; margin: 0; }
+      h1 { font-size: 16px; margin: 0 0 12px; }
+      .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+      button { width: 100%; padding: 8px; background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+      button:hover { background: #1d4ed8; }
+      #version { font-size: 11px; color: #9ca3af; text-align: center; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Veridict</h1>
+    <div class="row">
+      <label for="toggle">Enable fact-checking</label>
+      <input type="checkbox" id="toggle" />
+    </div>
+    <button id="open-panel">Open Veridict Panel</button>
+    <div id="version"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
