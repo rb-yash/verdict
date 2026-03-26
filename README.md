@@ -52,7 +52,7 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-The API will be available at `http://localhost:8000`. Interactive docs at `http://localhost:8000/docs`.
+The API will be available at `http://localhost:52419`. Interactive docs at `http://localhost:52419/docs`.
 
 ---
 

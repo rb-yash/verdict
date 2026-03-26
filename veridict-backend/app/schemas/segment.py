@@ -1,5 +1,7 @@
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import CamelModel
 
 
 class SegmentType(StrEnum):
@@ -9,7 +11,7 @@ class SegmentType(StrEnum):
     LIST_ITEM = "list_item"
 
 
-class ContentSegment(BaseModel):
+class ContentSegment(CamelModel):
     id: str
     index: int = Field(ge=0)
     text: str = Field(min_length=1)

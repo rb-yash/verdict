@@ -1,25 +1,33 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { SidePanel } from "@/sidepanel/components/SidePanel";
 import { useAnalysisStore } from "@/sidepanel/store";
 import type { Claim, ClaimVerificationResult } from "@/types";
 
-// Track registered listeners for testing
-let messageListeners: Array<(message: { type: string; payload: unknown }) => void> = [];
+// Track port message listeners
+let portListeners: Array<(message: { type: string; payload: unknown }) => void> = [];
+const mockDisconnect = vi.fn();
 
 vi.stubGlobal("chrome", {
   runtime: {
-    onMessage: {
-      addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-        messageListeners.push(listener);
-      }),
-      removeListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-        messageListeners = messageListeners.filter((l) => l !== listener);
-      }),
-    },
+    connect: vi.fn(() => ({
+      onMessage: {
+        addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
+          portListeners.push(listener);
+        }),
+      },
+      disconnect: mockDisconnect,
+    })),
+    sendMessage: vi.fn(),
   },
 });
+
+function sendPortMessage(message: { type: string; payload: unknown }) {
+  for (const listener of portListeners) {
+    listener(message);
+  }
+}
 
 const makeClaim = (id: string): Claim => ({
   id,
@@ -47,19 +55,19 @@ const makeVerification = (claimId: string): ClaimVerificationResult => ({
 });
 
 beforeEach(() => {
-  messageListeners = [];
+  portListeners = [];
   vi.clearAllMocks();
-  // Re-stub after clearAllMocks
   vi.stubGlobal("chrome", {
     runtime: {
-      onMessage: {
-        addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-          messageListeners.push(listener);
-        }),
-        removeListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-          messageListeners = messageListeners.filter((l) => l !== listener);
-        }),
-      },
+      connect: vi.fn(() => ({
+        onMessage: {
+          addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
+            portListeners.push(listener);
+          }),
+        },
+        disconnect: mockDisconnect,
+      })),
+      sendMessage: vi.fn(),
     },
   });
   useAnalysisStore.getState().reset();
@@ -111,7 +119,7 @@ describe("SidePanel", () => {
       useAnalysisStore.getState().handleSSEEvent("analysis.completed", {
         summary: {
           overview: "The article is mostly accurate.",
-          verdictCounts: { supported: 3, partially_supported: 0, questionable: 0, likely_false: 0, not_fact_checkable: 0, outdated: 0 },
+          verdictCounts: { supported: 3 },
           dominantVerdict: "supported",
         },
       });
@@ -120,32 +128,27 @@ describe("SidePanel", () => {
     expect(screen.getByText(/The article is mostly accurate./)).toBeInTheDocument();
   });
 
-  it("processes ANALYSIS_EVENT messages from background", () => {
+  it("processes ANALYSIS_EVENT messages via port", () => {
     act(() => {
       useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
     });
     render(<SidePanel />);
 
     act(() => {
-      // Simulate background SW sending an SSE event
-      for (const listener of messageListeners) {
-        listener({
-          type: "ANALYSIS_EVENT",
-          payload: { event: "claims.extracted", data: { claims: [makeClaim("c1")] } },
-        });
-      }
+      sendPortMessage({
+        type: "ANALYSIS_EVENT",
+        payload: { event: "claims.extracted", data: { claims: [makeClaim("c1")] } },
+      });
     });
 
     expect(screen.getByText("Claim text for c1")).toBeInTheDocument();
   });
 
-  it("processes TOGGLE_CHANGED messages from background", () => {
+  it("processes TOGGLE_CHANGED messages via port", () => {
     render(<SidePanel />);
 
     act(() => {
-      for (const listener of messageListeners) {
-        listener({ type: "TOGGLE_CHANGED", payload: { enabled: true } });
-      }
+      sendPortMessage({ type: "TOGGLE_CHANGED", payload: { enabled: true } });
     });
 
     expect(useAnalysisStore.getState().enabled).toBe(true);

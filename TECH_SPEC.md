@@ -2355,7 +2355,7 @@ app.add_middleware(
 ```json
 {
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.veridict.app https://localhost:8000"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.veridict.app https://localhost:52419"
   }
 }
 ```

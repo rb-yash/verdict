@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useAnalysisStore } from "../store";
 import { StatusBar } from "./StatusBar";
 import { ClaimCard } from "./ClaimCard";
@@ -7,14 +7,26 @@ import type { NormalizedContent } from "@/types";
 export function SidePanel() {
   const {
     status, currentUrl, progress, claims, verifications,
-    summary, error, handleSSEEvent, setEnabled, startAnalysis,
+    summary, error,
   } = useAnalysisStore();
 
+  // Use refs so the port listener always calls the latest store methods
+  // without causing useEffect to re-run and reconnect the port
+  const storeRef = useRef(useAnalysisStore.getState);
+  storeRef.current = useAnalysisStore.getState;
+
   useEffect(() => {
-    const listener = (message: { type: string; payload: unknown }) => {
+    console.log("[veridict:panel] Connecting port to background");
+    const port = chrome.runtime.connect({ name: "sidepanel" });
+
+    port.onMessage.addListener((message: { type: string; payload: unknown }) => {
+      const store = storeRef.current();
+      console.log("[veridict:panel] Received:", message.type);
+
       if (message.type === "ARTICLE_EXTRACTED") {
         const content = message.payload as NormalizedContent;
-        startAnalysis(
+        console.log("[veridict:panel] Article:", content.wordCount, "words");
+        store.startAnalysis(
           content.metadata.url,
           content.contentHash,
           content.metadata.language ?? "en",
@@ -22,16 +34,24 @@ export function SidePanel() {
       }
       if (message.type === "ANALYSIS_EVENT") {
         const evt = message.payload as { event: string; data: unknown };
-        handleSSEEvent(evt.event, evt.data);
+        console.log("[veridict:panel] SSE:", evt.event);
+        store.handleSSEEvent(evt.event, evt.data);
       }
       if (message.type === "TOGGLE_CHANGED") {
         const { enabled } = message.payload as { enabled: boolean };
-        setEnabled(enabled);
+        store.setEnabled(enabled);
       }
+    });
+
+    console.log("[veridict:panel] Requesting content script injection");
+    chrome.runtime.sendMessage({ type: "INJECT_CONTENT_SCRIPT" });
+
+    return () => {
+      console.log("[veridict:panel] Disconnecting port");
+      port.disconnect();
     };
-    chrome.runtime.onMessage.addListener(listener);
-    return () => chrome.runtime.onMessage.removeListener(listener);
-  }, [handleSSEEvent, setEnabled, startAnalysis]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty deps — connect once, never reconnect
 
   if (status === "idle") {
     return (
@@ -58,7 +78,10 @@ export function SidePanel() {
         <div style={{ padding: 12, background: "#fef2f2", color: "#dc2626", fontSize: 13 }}>
           {error}
           <button
-            onClick={() => chrome.runtime.sendMessage({ type: "RETRY_ANALYSIS" })}
+            onClick={() => {
+              useAnalysisStore.getState().reset();
+              chrome.runtime.sendMessage({ type: "RETRY_ANALYSIS" });
+            }}
             style={{
               display: "block", marginTop: 8, padding: "6px 12px", background: "#dc2626", color: "#fff",
               border: "none", borderRadius: 4, cursor: "pointer", fontSize: 12,

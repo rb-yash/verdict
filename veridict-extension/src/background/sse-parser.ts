@@ -50,7 +50,8 @@ function parseSSEBlock(block: string): ParsedSSEEvent {
     } else if (line.startsWith("event:")) {
       result.event = line.slice(6).trim();
     } else if (line.startsWith("data:")) {
-      result.data = line.slice(5).trim();
+      const val = line.slice(5).trim();
+      result.data = result.data ? result.data + "\n" + val : val;
     }
   }
   return result;

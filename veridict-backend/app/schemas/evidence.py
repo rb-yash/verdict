@@ -1,5 +1,7 @@
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from app.schemas.base import CamelModel
 
 
 class EvidenceStrength(StrEnum):
@@ -16,7 +18,7 @@ class EvidenceStance(StrEnum):
     MIXED = "mixed"
 
 
-class SourceEvidence(BaseModel):
+class SourceEvidence(CamelModel):
     id: str = Field(description="UUID")
     url: str = Field(description="Source URL")
     title: str = Field(description="Page title of source")

@@ -1,6 +1,7 @@
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from app.schemas.base import CamelModel
 from app.schemas.claims import Claim, ClaimVerificationResult, VerdictLabel
 from app.schemas.content import NormalizedContent
 
@@ -11,18 +12,18 @@ class AnalysisStatus(StrEnum):
     FAILED = "failed"
 
 
-class AnalysisOptions(BaseModel):
+class AnalysisOptions(CamelModel):
     max_claims: int = Field(default=10, ge=1, description="Maximum claims to verify")
     skip_cache: bool = Field(default=False, description="Force re-analysis even if cached")
 
 
-class AnalysisRequest(BaseModel):
+class AnalysisRequest(CamelModel):
     url: str = Field(min_length=1, description="Canonical URL of the article")
     content: NormalizedContent
     options: AnalysisOptions = Field(default_factory=AnalysisOptions)
 
 
-class AnalysisSummary(BaseModel):
+class AnalysisSummary(CamelModel):
     overview: str = Field(
         min_length=1,
         description="3–4 sentence LLM-generated overview of the article's main claims and what Veridict found",
@@ -33,7 +34,7 @@ class AnalysisSummary(BaseModel):
     dominant_verdict: VerdictLabel = Field(description="Most common verdict label")
 
 
-class PageAnalysisResponse(BaseModel):
+class PageAnalysisResponse(CamelModel):
     analysis_id: str
     content_id: str
     status: AnalysisStatus

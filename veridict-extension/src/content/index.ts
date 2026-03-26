@@ -1,8 +1,24 @@
 import { extractArticle } from "./extractor";
 
 (async () => {
-  const result = await extractArticle(document, window.location.href);
-  if (result) {
-    chrome.runtime.sendMessage({ type: "ARTICLE_EXTRACTED", payload: result });
+  console.log("[veridict:content] Content script running on", window.location.href);
+  try {
+    const result = await extractArticle(document, window.location.href);
+    if (result) {
+      console.log("[veridict:content] Extracted:", result.wordCount, "words, method:", result.extractionMethod);
+      chrome.runtime.sendMessage({ type: "ARTICLE_EXTRACTED", payload: result });
+    } else {
+      console.log("[veridict:content] Extraction returned null (not an article or < 200 words)");
+      chrome.runtime.sendMessage({
+        type: "EXTRACTION_FAILED",
+        payload: { url: window.location.href, reason: "Could not extract article content. The page may be too short or not an article." },
+      });
+    }
+  } catch (err) {
+    console.error("[veridict:content] Extraction error:", err);
+    chrome.runtime.sendMessage({
+      type: "EXTRACTION_FAILED",
+      payload: { url: window.location.href, reason: `Extraction error: ${err instanceof Error ? err.message : String(err)}` },
+    });
   }
 })();

@@ -1,6 +1,7 @@
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from app.schemas.base import CamelModel
 from app.schemas.segment import ContentSegment
 
 
@@ -10,7 +11,7 @@ class ExtractionMethod(StrEnum):
     PARAGRAPH_AGGREGATION = "paragraph_aggregation"
 
 
-class PageMetadata(BaseModel):
+class PageMetadata(CamelModel):
     url: str = Field(description="Canonical URL of the article")
     title: str = Field(min_length=1, description="Page/article title")
     site_name: str | None = None
@@ -23,7 +24,7 @@ class PageMetadata(BaseModel):
     )
 
 
-class NormalizedContent(BaseModel):
+class NormalizedContent(CamelModel):
     id: str = Field(description="UUID, content fingerprint-derived")
     metadata: PageMetadata
     segments: list[ContentSegment] = Field(default_factory=list)
