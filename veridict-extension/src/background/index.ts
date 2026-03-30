@@ -4,6 +4,9 @@ import type { NormalizedContent } from "@/types";
 
 console.log("[veridict:bg] SW started");
 
+// ── Abort controller for active SSE connection ──────────────────────────────
+let currentAbortController: AbortController | null = null;
+
 // ── Port management ─────────────────────────────────────────────────────────
 const sidePanelPorts: Set<chrome.runtime.Port> = new Set();
 
@@ -14,6 +17,10 @@ chrome.runtime.onConnect.addListener((port) => {
     port.onDisconnect.addListener(() => {
       console.log("[veridict:bg] Side panel disconnected");
       sidePanelPorts.delete(port);
+      if (sidePanelPorts.size === 0) {
+        currentAbortController?.abort();
+        currentAbortController = null;
+      }
     });
   }
 });
@@ -126,6 +133,10 @@ async function startAnalysis(content: NormalizedContent) {
 
   console.log("[veridict:bg] Starting SSE connection to backend");
 
+  currentAbortController?.abort();
+  currentAbortController = new AbortController();
+  const signal = currentAbortController.signal;
+
   await openSSEConnection(
     { url: content.metadata.url, content },
     {
@@ -145,17 +156,23 @@ async function startAnalysis(content: NormalizedContent) {
       },
       onError: (error) => {
         console.error("[veridict:bg] SSE error:", error.message);
+        let message = error.message;
+        if (message.includes("Failed to fetch") || message.includes("NetworkError") || message.includes("ERR_CONNECTION_REFUSED")) {
+          message = "Veridict backend is not running. Please run the installer (bash install.sh) or check if the service is active.";
+        }
         sendToSidePanel({
           type: "ANALYSIS_EVENT",
           payload: {
             event: "analysis.failed",
-            data: { code: "CONNECTION_ERROR", message: error.message, retryable: true },
+            data: { code: "CONNECTION_ERROR", message, retryable: true },
           },
         });
       },
       onDone: () => {
         console.log("[veridict:bg] SSE stream complete");
+        currentAbortController = null;
       },
-    }
+    },
+    signal
   );
 }

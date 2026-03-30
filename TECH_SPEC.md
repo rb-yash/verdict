@@ -2616,7 +2616,7 @@ A custom Vite plugin (`scripts/copy-manifest.ts`) copies `public/manifest.json` 
 pnpm dev        # vite build --watch --mode development
 
 # Backend
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 52419
 ```
 
 ---

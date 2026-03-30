@@ -33,7 +33,11 @@ export function ClaimCard({ claim, verification }: Props) {
             <ul style={{ marginTop: 4, paddingLeft: 16, fontSize: 12, color: "#374151" }}>
               {verification.evidence.map((e) => (
                 <li key={e.id} style={{ marginBottom: 4 }}>
-                  <a href={e.url} target="_blank" rel="noopener noreferrer">{e.siteName || e.url}</a>
+                  {e.url.startsWith("http") ? (
+                    <a href={e.url} target="_blank" rel="noopener noreferrer">{e.siteName || e.url}</a>
+                  ) : (
+                    <span>{e.siteName || e.url}</span>
+                  )}
                   {e.snippet && <span> — {e.snippet.slice(0, 120)}…</span>}
                 </li>
               ))}

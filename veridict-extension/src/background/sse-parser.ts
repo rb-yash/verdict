@@ -37,6 +37,14 @@ export async function parseSSEStream(
       }
     }
   }
+
+  // Flush any remaining buffered event that wasn't terminated by \n\n
+  if (buffer.trim()) {
+    const event = parseSSEBlock(buffer);
+    if (event.event || event.data) {
+      onEvent(event);
+    }
+  }
 }
 
 // ======================== Private helper methods ========================

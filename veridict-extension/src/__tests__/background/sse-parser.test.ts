@@ -63,16 +63,22 @@ describe("parseSSEStream", () => {
     });
   });
 
-  it("ignores incomplete trailing block", async () => {
+  it("flushes incomplete trailing block when stream ends", async () => {
     // Stream ends while an event is still incomplete (no closing \n\n)
+    // The parser should flush the remaining buffer as a final event
     const reader = makeReader([
       'id: 1\nevent: analysis.started\ndata: {"test":1}\n\n',
       'id: 2\nevent: incomplete',
     ]);
     const onEvent = vi.fn();
     await parseSSEStream(reader, onEvent);
-    // Only the complete first event should be emitted
-    expect(onEvent).toHaveBeenCalledOnce();
+    // Both events should be emitted — the trailing block is flushed
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    expect(onEvent).toHaveBeenNthCalledWith(2, {
+      id: 2,
+      event: "incomplete",
+      data: null,
+    });
   });
 
   it("respects abort signal that is already aborted", async () => {

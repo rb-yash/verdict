@@ -52,6 +52,8 @@ def normalize(
     metadata: PageMetadata,
     extraction_method: ExtractionMethod,
 ) -> NormalizedContent:
+    if len(raw_text) > 50_000:
+        raw_text = raw_text[:50_000]
     sanitized = sanitize_article_text(raw_text)
     content_hash = hashlib.sha256(sanitized.encode()).hexdigest()
     segments = _build_segments(sanitized)

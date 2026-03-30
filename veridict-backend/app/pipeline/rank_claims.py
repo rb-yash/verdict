@@ -64,7 +64,8 @@ async def rank_claims(
         filtered = claims  # On LLM failure, keep all claims
 
     # Score and sort
-    max_offset = max((c.char_offset for c in filtered), default=1) or 1
+    max_offset = max((c.char_offset for c in filtered), default=1)
+    max_offset = max(max_offset, 1)
 
     def score(claim: Claim) -> float:
         type_weight = CLAIM_TYPE_WEIGHTS.get(claim.type, 0.8)

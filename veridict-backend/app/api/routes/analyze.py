@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -15,8 +16,20 @@ router = APIRouter()
 
 # In-memory event store for replay (keyed by analysis_id → list of SSEEvent dicts)
 # Phase 7 uses in-memory; Phase 8 would wire to real Redis
-_event_store: dict[str, list[dict]] = {}
-_analysis_results: dict[str, dict] = {}
+_event_store: dict[str, tuple[list[dict], float]] = {}
+_analysis_results: dict[str, tuple[dict, float]] = {}
+
+_TTL_SECONDS = 600  # 10 minutes
+
+
+def _cleanup_stale_entries() -> None:
+    now = time.time()
+    stale_keys = [k for k, (_, ts) in _event_store.items() if now - ts > _TTL_SECONDS]
+    for k in stale_keys:
+        del _event_store[k]
+    stale_keys = [k for k, (_, ts) in _analysis_results.items() if now - ts > _TTL_SECONDS]
+    for k in stale_keys:
+        del _analysis_results[k]
 
 
 @dataclass
@@ -55,10 +68,13 @@ async def analyze(
     from app.llm.router import LLMRouter
     from openai import AsyncOpenAI
 
+    _cleanup_stale_entries()
+
     analysis_id = str(uuid.uuid4())
     event_list: list[dict] = []
-    _event_store[analysis_id] = event_list
-    _analysis_results[analysis_id] = {"status": "running"}
+    now = time.time()
+    _event_store[analysis_id] = (event_list, now)
+    _analysis_results[analysis_id] = ({"status": "running"}, now)
 
     llm_provider = OpenAIProvider(api_key=openai_key)
     llm_router = LLMRouter(primary=llm_provider)
@@ -74,9 +90,9 @@ async def analyze(
                 sse_event = _SSEEvent(id=event.id, event=event.event, data=event.data)
                 yield _format_sse(sse_event)
                 if event.event == "analysis.completed":
-                    _analysis_results[analysis_id] = {"status": "completed", "data": event.data}
+                    _analysis_results[analysis_id] = ({"status": "completed", "data": event.data}, time.time())
                 elif event.event == "analysis.failed":
-                    _analysis_results[analysis_id] = {"status": "failed", "data": event.data}
+                    _analysis_results[analysis_id] = ({"status": "failed", "data": event.data}, time.time())
         except Exception as e:
             event_id = len(event_list) + 1
             err_event = _SSEEvent(
@@ -104,9 +120,10 @@ async def replay_stream(
     last_event_id: int = 0,
     api_key: str = Depends(_require_api_key),
 ):
-    events = _event_store.get(analysis_id)
-    if events is None:
+    entry = _event_store.get(analysis_id)
+    if entry is None:
         raise HTTPException(status_code=404, detail="Analysis not found")
+    events, _ = entry
 
     # Replay events with id > last_event_id
     to_replay = [e for e in events if e["id"] > last_event_id]
@@ -128,7 +145,8 @@ async def get_analysis(
     analysis_id: str,
     api_key: str = Depends(_require_api_key),
 ):
-    result = _analysis_results.get(analysis_id)
-    if result is None:
+    entry = _analysis_results.get(analysis_id)
+    if entry is None:
         raise HTTPException(status_code=404, detail="Analysis not found")
+    result, _ = entry
     return result

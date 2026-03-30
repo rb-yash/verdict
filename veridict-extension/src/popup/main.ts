@@ -13,6 +13,7 @@ async function init() {
     toggle.checked = await getEnabledState();
     toggle.addEventListener("change", async () => {
       await setEnabledState(toggle.checked);
+      chrome.runtime.sendMessage({ type: "TOGGLE_CHANGED", payload: { enabled: toggle.checked } }).catch(() => {});
     });
   }
 

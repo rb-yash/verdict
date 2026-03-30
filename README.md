@@ -30,29 +30,38 @@ Browser
 
 ## Quick Start
 
-### Extension
+### One-command install
 
 ```bash
-cd veridict-extension
-npm install
-npm run dev
+git clone git@github.com:rb-yash/verdict.git
+cd verdict
+bash install.sh
 ```
 
-Then open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the `dist/` directory.
+This installs the backend (Python), builds the extension, registers an auto-start service (port 52419), and opens Chrome's extensions page.
 
-### Backend
+Then:
+1. In Chrome: **Developer mode** ON → **Load unpacked** → select the `dist/` folder shown in the terminal
+2. Click the Veridict icon → right-click → **Options** → paste your OpenAI API key → **Save**
+3. Open any news article → the side panel fact-checks it automatically
+
+The backend auto-starts on every login. No manual terminal commands needed after install.
+
+### Manual setup (advanced)
 
 ```bash
+# Backend
 cd veridict-backend
-python -m venv .venv
-source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env with your API keys and database credentials
-uvicorn app.main:app --reload
-```
+cp .env.example .env  # edit with API_KEY=veridict-local
+uvicorn app.main:app --port 52419
 
-The API will be available at `http://localhost:52419`. Interactive docs at `http://localhost:52419/docs`.
+# Extension
+cd veridict-extension
+npm install && npm run build
+# Load dist/ in chrome://extensions
+```
 
 ---
 
@@ -78,30 +87,30 @@ The API will be available at `http://localhost:52419`. Interactive docs at `http
 
 ```
 verdict/
-├── veridict-extension/         # Chrome extension
+├── install.sh                  # One-command installer
+├── veridict-extension/         # Chrome extension (MV3)
 │   ├── src/
-│   │   ├── background/         # Service worker entry point
-│   │   ├── content/            # Content script entry point
-│   │   ├── sidepanel/          # Side panel React app entry point
-│   │   ├── components/         # Shared React components
-│   │   ├── store/              # Zustand state slices
+│   │   ├── background/         # Service worker (SSE client, message routing)
+│   │   ├── content/            # Content script (article extraction)
+│   │   ├── sidepanel/          # Side panel React app (Zustand store, UI)
+│   │   ├── popup/              # Popup (toggle, settings link)
+│   │   ├── options/            # Settings page (OpenAI key)
+│   │   ├── shared/             # Constants, utils, cache
 │   │   └── types/              # Shared TypeScript types
-│   ├── public/                 # Static assets, manifest.json
-│   ├── vite.config.ts          # Multi-entry Vite config
-│   └── package.json
+│   ├── public/                 # Manifest, icons
+│   └── vite.config.ts
 │
-└── veridict-backend/           # Python API server
+└── veridict-backend/           # FastAPI server (port 52419)
     ├── app/
-    │   ├── main.py             # FastAPI application factory
-    │   ├── routers/            # Route handlers
-    │   ├── services/           # Business logic
-    │   ├── providers/          # LLM + search provider implementations
-    │   ├── schemas/            # Pydantic request/response models
-    │   ├── models/             # SQLAlchemy ORM models
-    │   └── core/               # Config, database, dependencies
-    ├── tests/
-    ├── requirements.txt
-    └── .env.example
+    │   ├── main.py             # App factory, CORS, middleware
+    │   ├── api/routes/         # /analyze (SSE), /claims/*, /summarize
+    │   ├── pipeline/           # 8-stage analysis pipeline
+    │   ├── llm/                # OpenAI + Anthropic providers, router
+    │   ├── retrieval/          # Search, trust, diversity, fetcher
+    │   ├── schemas/            # Pydantic models (CamelCase serialization)
+    │   └── storage/cache/      # Redis analysis + claim caches
+    ├── evals/                  # Eval harness, datasets, metrics
+    └── tests/                  # 192 tests across 12 phases
 ```
 
 ---
@@ -130,12 +139,12 @@ Verdicts surface a qualitative evidence strength label (`Strong`, `Moderate`, `W
 
 ## Development Workflow
 
-1. Start the backend: `uvicorn app.main:app --reload` (auto-reloads on Python file changes).
-2. Start the extension build watcher: `npm run dev` in `veridict-extension/`.
-3. After any change to background or content scripts, click **Update** on the extension card in `chrome://extensions` to reload the service worker.
-4. Side panel changes hot-reload automatically via Vite's dev server (the side panel is served as a regular web page in dev mode).
-5. Run backend tests: `pytest` from `veridict-backend/`.
-6. Lint the extension: `npm run lint` (ESLint + TypeScript compiler check).
+1. Start the backend: `cd veridict-backend && .venv/bin/uvicorn app.main:app --reload --port 52419`
+2. Start the extension build watcher: `cd veridict-extension && npm run dev`
+3. After any change to background or content scripts, click **Reload** on the extension card in `chrome://extensions`
+4. Run backend tests: `cd veridict-backend && .venv/bin/pytest tests/ -v` (192 tests)
+5. Run extension tests: `cd veridict-extension && npm run test` (134 tests)
+6. Build extension: `cd veridict-extension && npm run build`
 
 ---
 

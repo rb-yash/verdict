@@ -40,7 +40,8 @@ class OpenAIProvider:
             kwargs["response_format"] = response_format
 
         response = await self._client.chat.completions.create(**kwargs)
-        return response.choices[0].message.content
+        content = response.choices[0].message.content
+        return content if content is not None else ""
 
     async def complete_json(
         self,
