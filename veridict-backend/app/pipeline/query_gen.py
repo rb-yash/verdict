@@ -35,6 +35,8 @@ async def generate_queries(
     query_cache: dict[str, list[str]] | None = None,
 ) -> list[str]:
     cache = query_cache if query_cache is not None else _query_cache
+    if len(cache) > 1000:
+        cache.clear()
     key = _cache_key(claim.text)
     if key in cache:
         return cache[key]

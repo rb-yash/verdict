@@ -13,14 +13,16 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: 16, textAlign: "center", color: "#dc2626" }}>
-          <p>Something went wrong.</p>
-          <p style={{ fontSize: 12, color: "#6b7280" }}>{this.state.error}</p>
-          <button
-            onClick={() => this.setState({ hasError: false, error: "" })}
-            style={{ marginTop: 8, padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer" }}
-          >
-            Retry
+        <div className="vd-empty">
+          <div className="vd-empty-icon" style={{ background: "var(--danger-light)" }}>
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="1.5">
+              <circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/>
+            </svg>
+          </div>
+          <div className="vd-empty-title">Something went wrong</div>
+          <div className="vd-empty-desc">{this.state.error}</div>
+          <button className="vd-btn vd-btn-primary" onClick={() => this.setState({ hasError: false, error: "" })}>
+            Try again
           </button>
         </div>
       );

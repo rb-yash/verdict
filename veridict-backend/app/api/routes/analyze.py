@@ -16,20 +16,26 @@ router = APIRouter()
 
 # In-memory event store for replay (keyed by analysis_id → list of SSEEvent dicts)
 # Phase 7 uses in-memory; Phase 8 would wire to real Redis
+MAX_STORE_ENTRIES = 100
+STORE_TTL_SECONDS = 600  # 10 minutes
+_TTL_SECONDS = STORE_TTL_SECONDS  # alias kept for existing test imports
+
 _event_store: dict[str, tuple[list[dict], float]] = {}
 _analysis_results: dict[str, tuple[dict, float]] = {}
-
-_TTL_SECONDS = 600  # 10 minutes
 
 
 def _cleanup_stale_entries() -> None:
     now = time.time()
-    stale_keys = [k for k, (_, ts) in _event_store.items() if now - ts > _TTL_SECONDS]
-    for k in stale_keys:
-        del _event_store[k]
-    stale_keys = [k for k, (_, ts) in _analysis_results.items() if now - ts > _TTL_SECONDS]
-    for k in stale_keys:
-        del _analysis_results[k]
+    stale_ids = [k for k, (_, ts) in _event_store.items() if now - ts > STORE_TTL_SECONDS]
+    for k in stale_ids:
+        _event_store.pop(k, None)
+        _analysis_results.pop(k, None)
+    # Cap total entries
+    if len(_event_store) > MAX_STORE_ENTRIES:
+        sorted_entries = sorted(_event_store.items(), key=lambda x: x[1][1])
+        for k, _ in sorted_entries[:len(_event_store) - MAX_STORE_ENTRIES]:
+            _event_store.pop(k, None)
+            _analysis_results.pop(k, None)
 
 
 @dataclass
@@ -95,12 +101,14 @@ async def analyze(
                     _analysis_results[analysis_id] = ({"status": "failed", "data": event.data}, time.time())
         except Exception as e:
             event_id = len(event_list) + 1
+            err_data = {"code": "INTERNAL_ERROR", "message": str(e), "retryable": True}
             err_event = _SSEEvent(
                 id=event_id,
                 event="analysis.failed",
-                data={"code": "INTERNAL_ERROR", "message": str(e), "retryable": True},
+                data=err_data,
             )
             event_list.append({"id": err_event.id, "event": err_event.event, "data": err_event.data})
+            _analysis_results[analysis_id] = ({"status": "failed", "data": err_data}, time.time())
             yield _format_sse(err_event)
 
     return StreamingResponse(

@@ -110,7 +110,7 @@ verdict/
     │   ├── schemas/            # Pydantic models (CamelCase serialization)
     │   └── storage/cache/      # Redis analysis + claim caches
     ├── evals/                  # Eval harness, datasets, metrics
-    └── tests/                  # 192 tests across 12 phases
+    └── tests/                  # 201 tests across 12 phases + QA fixes
 ```
 
 ---
@@ -142,9 +142,11 @@ Verdicts surface a qualitative evidence strength label (`Strong`, `Moderate`, `W
 1. Start the backend: `cd veridict-backend && .venv/bin/uvicorn app.main:app --reload --port 52419`
 2. Start the extension build watcher: `cd veridict-extension && npm run dev`
 3. After any change to background or content scripts, click **Reload** on the extension card in `chrome://extensions`
-4. Run backend tests: `cd veridict-backend && .venv/bin/pytest tests/ -v` (192 tests)
-5. Run extension tests: `cd veridict-extension && npm run test` (134 tests)
+4. Run backend tests: `cd veridict-backend && .venv/bin/pytest tests/ -v` (201 tests)
+5. Run extension tests: `cd veridict-extension && npm run test` (156 tests)
 6. Build extension: `cd veridict-extension && npm run build`
+
+> **First time?** See [INSTALL_GUIDE.md](INSTALL_GUIDE.md) for step-by-step setup instructions written for non-technical users.
 
 ---
 

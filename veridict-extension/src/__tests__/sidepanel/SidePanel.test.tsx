@@ -20,6 +20,7 @@ vi.stubGlobal("chrome", {
       disconnect: mockDisconnect,
     })),
     sendMessage: vi.fn(),
+    openOptionsPage: vi.fn(),
   },
 });
 
@@ -68,15 +69,19 @@ beforeEach(() => {
         disconnect: mockDisconnect,
       })),
       sendMessage: vi.fn(),
+      openOptionsPage: vi.fn(),
     },
   });
   useAnalysisStore.getState().reset();
 });
 
 describe("SidePanel", () => {
-  it("shows idle placeholder when status is idle", () => {
+  it("shows idle placeholder when status is idle and enabled", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+    });
     render(<SidePanel />);
-    expect(screen.getByText(/open an article page/i)).toBeInTheDocument();
+    expect(screen.getByText(/ready to fact-check/i)).toBeInTheDocument();
   });
 
   it("renders status bar and claim list after startAnalysis", () => {
@@ -92,7 +97,7 @@ describe("SidePanel", () => {
       useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
     });
     render(<SidePanel />);
-    expect(screen.getByText(/extracting claims from article/i)).toBeInTheDocument();
+    expect(screen.getByText(/analyzing article content/i)).toBeInTheDocument();
   });
 
   it("renders claim cards when claims are present", () => {
@@ -154,12 +159,104 @@ describe("SidePanel", () => {
     expect(useAnalysisStore.getState().enabled).toBe(true);
   });
 
+  it("processes TAB_CHANGED message and resets to idle", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({ type: "TAB_CHANGED", payload: { url: "https://other.com" } });
+    });
+
+    // After reset with enabled=true, should show idle with analyze button
+    // But reset sets enabled back to false (initial state)
+    expect(useAnalysisStore.getState().status).toBe("idle");
+  });
+
+  it("processes CACHE_HIT message with claims and summary", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({
+        type: "CACHE_HIT",
+        payload: {
+          claims: [makeClaim("c1")],
+          summary: {
+            overview: "Cached analysis result",
+            verdictCounts: { supported: 1 },
+            dominantVerdict: "supported",
+          },
+        },
+      });
+    });
+
+    expect(screen.getByText("Claim text for c1")).toBeInTheDocument();
+    expect(screen.getByText(/Cached analysis result/)).toBeInTheDocument();
+  });
+
+  it("processes CACHE_HIT with only summary (no claims)", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({
+        type: "CACHE_HIT",
+        payload: {
+          summary: {
+            overview: "Summary only",
+            verdictCounts: { supported: 1 },
+            dominantVerdict: "supported",
+          },
+        },
+      });
+    });
+
+    expect(screen.getByText(/Summary only/)).toBeInTheDocument();
+  });
+
+  it("error retry button resets and sends RETRY_ANALYSIS", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+      useAnalysisStore.getState().handleSSEEvent("analysis.failed", { message: "Server down" });
+    });
+    render(<SidePanel />);
+
+    const retryButton = screen.getByRole("button", { name: /try again/i });
+    act(() => {
+      retryButton.click();
+    });
+
+    expect(useAnalysisStore.getState().status).toBe("idle");
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: "RETRY_ANALYSIS" });
+  });
+
+  it("analyze button sends RETRY_ANALYSIS message", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+    });
+    render(<SidePanel />);
+
+    const analyzeButton = screen.getByRole("button", { name: /analyze this page/i });
+    act(() => {
+      analyzeButton.click();
+    });
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: "RETRY_ANALYSIS" });
+  });
+
   it("renders verification verdict for a claim", () => {
     act(() => {
       useAnalysisStore.getState().handleSSEEvent("claims.extracted", { claims: [makeClaim("c1")] });
       useAnalysisStore.getState().handleSSEEvent("claim.verified", { result: makeVerification("c1") });
     });
     render(<SidePanel />);
-    expect(screen.getByText("Supported")).toBeInTheDocument();
+    expect(screen.getByText(/Supported/)).toBeInTheDocument();
   });
 });

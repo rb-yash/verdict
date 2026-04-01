@@ -1,5 +1,7 @@
 import { getEnabledState, getOpenAIKey } from "@/shared/utils/storage";
 import { openSSEConnection } from "./api-client";
+import { getCachedResult } from "@/shared/utils/cache";
+import { extractDomain } from "@/shared/utils/url";
 import type { NormalizedContent } from "@/types";
 
 console.log("[veridict:bg] SW started");
@@ -9,17 +11,30 @@ let currentAbortController: AbortController | null = null;
 
 // ── Port management ─────────────────────────────────────────────────────────
 const sidePanelPorts: Set<chrome.runtime.Port> = new Set();
+let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === "sidepanel") {
     console.log("[veridict:bg] Side panel connected");
     sidePanelPorts.add(port);
+    // Cancel any pending disconnect abort — panel reconnected in time
+    if (disconnectTimer) {
+      clearTimeout(disconnectTimer);
+      disconnectTimer = null;
+    }
     port.onDisconnect.addListener(() => {
       console.log("[veridict:bg] Side panel disconnected");
       sidePanelPorts.delete(port);
       if (sidePanelPorts.size === 0) {
-        currentAbortController?.abort();
-        currentAbortController = null;
+        // Delay abort to allow React StrictMode remount / brief reconnection
+        disconnectTimer = setTimeout(() => {
+          if (sidePanelPorts.size === 0) {
+            console.log("[veridict:bg] No side panels after 2s — aborting SSE");
+            currentAbortController?.abort();
+            currentAbortController = null;
+          }
+          disconnectTimer = null;
+        }, 2000);
       }
     });
   }
@@ -35,15 +50,34 @@ function sendToSidePanel(message: unknown) {
   }
 }
 
+// ── Tab navigation detection ───────────────────────────────────────────────
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) {
+    console.log("[veridict:bg] Tab URL changed:", changeInfo.url);
+    // Abort any in-progress analysis
+    currentAbortController?.abort();
+    currentAbortController = null;
+    // Notify side panel to reset
+    sendToSidePanel({ type: "TAB_CHANGED", payload: { url: changeInfo.url } });
+  }
+});
+
 // ── Message handling ────────────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
   console.log("[veridict:bg] Received message:", message.type);
 
   if (message.type === "ARTICLE_EXTRACTED") {
-    const content = message.payload as NormalizedContent;
-    console.log("[veridict:bg] Article extracted:", content.wordCount, "words");
-    sendToSidePanel({ type: "ARTICLE_EXTRACTED", payload: content });
-    startAnalysis(content);
+    void (async () => {
+      const enabled = await getEnabledState();
+      if (!enabled) {
+        console.log("[veridict:bg] Extension disabled, skipping analysis");
+        return;
+      }
+      const content = message.payload as NormalizedContent;
+      console.log("[veridict:bg] Article extracted:", content.wordCount, "words");
+      sendToSidePanel({ type: "ARTICLE_EXTRACTED", payload: content });
+      startAnalysis(content);
+    })();
   }
 
   if (message.type === "EXTRACTION_FAILED") {
@@ -59,6 +93,22 @@ chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
         },
       },
     });
+  }
+
+  if (message.type === "TOGGLE_CHANGED") {
+    const { enabled } = message.payload as { enabled: boolean };
+    console.log("[veridict:bg] Toggle changed:", enabled);
+    if (!enabled && currentAbortController) {
+      currentAbortController.abort();
+      currentAbortController = null;
+      sendToSidePanel({
+        type: "ANALYSIS_EVENT",
+        payload: {
+          event: "analysis.failed",
+          data: { code: "DISABLED", message: "Fact-checking has been disabled.", retryable: false },
+        },
+      });
+    }
   }
 
   if (message.type === "INJECT_CONTENT_SCRIPT" || message.type === "RETRY_ANALYSIS") {
@@ -131,10 +181,34 @@ async function startAnalysis(content: NormalizedContent) {
     return;
   }
 
+  // Check cache first
+  const domain = extractDomain(content.metadata.url);
+  const language = content.metadata.language ?? "en";
+  const cached = await getCachedResult(content.metadata.url, content.contentHash, domain, language);
+  if (cached) {
+    console.log("[veridict:bg] Cache hit for", content.metadata.url);
+    sendToSidePanel({ type: "CACHE_HIT", payload: cached.analysis });
+    return;
+  }
+
   console.log("[veridict:bg] Starting SSE connection to backend");
 
   currentAbortController?.abort();
   currentAbortController = new AbortController();
+
+  const SSE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+  const timeoutId = setTimeout(() => {
+    console.log("[veridict:bg] SSE timeout after 5 minutes");
+    currentAbortController?.abort();
+    sendToSidePanel({
+      type: "ANALYSIS_EVENT",
+      payload: {
+        event: "analysis.failed",
+        data: { code: "TIMEOUT", message: "Analysis timed out after 5 minutes. Please try again.", retryable: true },
+      },
+    });
+  }, SSE_TIMEOUT_MS);
+
   const signal = currentAbortController.signal;
 
   await openSSEConnection(
@@ -155,6 +229,7 @@ async function startAnalysis(content: NormalizedContent) {
         });
       },
       onError: (error) => {
+        clearTimeout(timeoutId);
         console.error("[veridict:bg] SSE error:", error.message);
         let message = error.message;
         if (message.includes("Failed to fetch") || message.includes("NetworkError") || message.includes("ERR_CONNECTION_REFUSED")) {
@@ -169,8 +244,10 @@ async function startAnalysis(content: NormalizedContent) {
         });
       },
       onDone: () => {
+        clearTimeout(timeoutId);
         console.log("[veridict:bg] SSE stream complete");
         currentAbortController = null;
+        // TODO: Cache the completed analysis result for future lookups
       },
     },
     signal

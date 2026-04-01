@@ -1,7 +1,10 @@
 import asyncio
 import datetime
 import json
+import logging
 from pydantic import BaseModel
+
+log = logging.getLogger(__name__)
 from app.schemas.claims import Claim, ClaimVerificationResult, VerdictLabel, VerificationStatus
 from app.schemas.evidence import SourceEvidence, EvidenceStrength
 from app.llm.router import LLMRouter, TaskType
@@ -80,7 +83,11 @@ def _build_result(
     model_used: str,
 ) -> ClaimVerificationResult:
     verdict = response.verdict if response.verdict in VALID_VERDICTS else "questionable"
+    if response.verdict not in VALID_VERDICTS:
+        log.warning("Invalid verdict from LLM: '%s', falling back to 'questionable'", response.verdict)
     strength = response.evidence_strength if response.evidence_strength in VALID_STRENGTHS else "limited"
+    if response.evidence_strength not in VALID_STRENGTHS:
+        log.warning("Invalid evidence_strength from LLM: '%s', falling back to 'limited'", response.evidence_strength)
 
     return ClaimVerificationResult(
         claim_id=claim.id,
