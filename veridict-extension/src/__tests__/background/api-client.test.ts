@@ -4,7 +4,7 @@ import type { NormalizedContent } from "@/types";
 
 // Mock storage before importing api-client
 vi.mock("@/shared/utils/storage", () => ({
-  getBackendUrl: vi.fn(() => "http://localhost:8000"),
+  getBackendUrl: vi.fn(() => "http://localhost:52419"),
   getInternalApiKey: vi.fn(() => "veridict-local"),
   getOpenAIKey: vi.fn(async () => "sk-test-openai-key"),
 }));
@@ -113,7 +113,7 @@ describe("openSSEConnection", () => {
     await openSSEConnection(makeRequest(), { onEvent: vi.fn(), onError: vi.fn(), onDone: vi.fn() });
 
     const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toBe("http://localhost:8000/api/v1/analyze");
+    expect(url).toBe("http://localhost:52419/api/v1/analyze");
     expect((init as RequestInit).headers).toMatchObject({
       "Content-Type": "application/json",
       "X-API-Key": "veridict-local",

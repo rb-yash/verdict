@@ -30,7 +30,7 @@ npm run build
 
 ### Gate 3 — Live API test (where applicable)
 For any phase that touches an API endpoint or SSE stream:
-- Start the server: `uvicorn app.main:app --reload --port 8000`
+- Start the server: `uvicorn app.main:app --reload --port 52419`
 - Hit the endpoint with a real `curl` or `httpx` call.
 - Confirm the response shape matches the TECH_SPEC schema.
 - **Compile success alone is not sufficient.**

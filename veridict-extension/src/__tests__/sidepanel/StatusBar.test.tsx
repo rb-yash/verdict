@@ -21,17 +21,17 @@ describe("StatusBar", () => {
 
   it("shows Extracting claims message for extracting status", () => {
     render(<StatusBar status="extracting" progress={{ extracted: 0, verified: 0, total: 0 }} url={null} />);
-    expect(screen.getByText("Extracting claims…")).toBeInTheDocument();
+    expect(screen.getByText(/Extracting claims/)).toBeInTheDocument();
   });
 
   it("shows verifying progress label for verifying status", () => {
     render(<StatusBar status="verifying" progress={{ extracted: 5, verified: 2, total: 5 }} url={null} />);
-    expect(screen.getByText("Verifying 2/5 claims")).toBeInTheDocument();
+    expect(screen.getByText(/2 of 5 claims verified/)).toBeInTheDocument();
   });
 
   it("shows Complete for complete status", () => {
     render(<StatusBar status="complete" progress={{ extracted: 5, verified: 5, total: 5 }} url={null} />);
-    expect(screen.getByText("Complete")).toBeInTheDocument();
+    expect(screen.getByText(/Complete/)).toBeInTheDocument();
   });
 
   it("shows Error for error status", () => {
@@ -43,8 +43,7 @@ describe("StatusBar", () => {
     const { container } = render(
       <StatusBar status="verifying" progress={{ extracted: 4, verified: 2, total: 4 }} url={null} />
     );
-    // Progress bar should be rendered — look for the inner bar div
-    const progressBar = container.querySelector('[style*="background: rgb(37, 99, 235)"]');
+    const progressBar = container.querySelector(".vd-progress-fill");
     expect(progressBar).toBeInTheDocument();
   });
 
@@ -52,7 +51,7 @@ describe("StatusBar", () => {
     const { container } = render(
       <StatusBar status="complete" progress={{ extracted: 4, verified: 4, total: 4 }} url={null} />
     );
-    const progressBar = container.querySelector('[style*="background: rgb(37, 99, 235)"]');
+    const progressBar = container.querySelector(".vd-progress-fill");
     expect(progressBar).toBeInTheDocument();
   });
 
@@ -60,7 +59,7 @@ describe("StatusBar", () => {
     const { container } = render(
       <StatusBar status="verifying" progress={{ extracted: 0, verified: 0, total: 0 }} url={null} />
     );
-    const progressBar = container.querySelector('[style*="background: rgb(37, 99, 235)"]');
+    const progressBar = container.querySelector(".vd-progress-fill");
     expect(progressBar).not.toBeInTheDocument();
   });
 

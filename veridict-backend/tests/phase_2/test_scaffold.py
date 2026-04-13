@@ -79,13 +79,13 @@ class TestCORS:
         assert response.status_code == 200
         assert "access-control-allow-origin" in response.headers
 
-    async def test_unknown_origin_is_rejected(self, client: AsyncClient):
+    async def test_any_origin_is_accepted(self, client: AsyncClient):
         response = await client.get(
             "/health",
-            headers={"Origin": "https://evil.com"},
+            headers={"Origin": "https://any-origin.com"},
         )
-        # CORS rejection means no allow-origin header is returned
-        assert "access-control-allow-origin" not in response.headers
+        # allow_origins=["*"] for Chrome extension compatibility
+        assert "access-control-allow-origin" in response.headers
 
     async def test_cors_preflight_for_allowed_origin(self, client: AsyncClient):
         response = await client.options(

@@ -1,6 +1,7 @@
 from enum import StrEnum
-from pydantic import BaseModel, Field, model_validator
+from pydantic import Field, model_validator
 
+from app.schemas.base import CamelModel
 from app.schemas.evidence import EvidenceStrength, SourceEvidence
 
 
@@ -35,7 +36,7 @@ class VerificationStatus(StrEnum):
     VERIFICATION_UNAVAILABLE = "verification_unavailable"
 
 
-class Claim(BaseModel):
+class Claim(CamelModel):
     id: str = Field(description="UUID")
     text: str = Field(min_length=1, description="Normalized/cleaned claim text")
     original_text: str = Field(min_length=1, description="Verbatim text from article")
@@ -49,7 +50,7 @@ class Claim(BaseModel):
     context: str = Field(min_length=1, description="±2 surrounding sentences for pronoun/reference resolution")
 
 
-class ClaimVerificationResult(BaseModel):
+class ClaimVerificationResult(CamelModel):
     claim_id: str
     verification_status: VerificationStatus
     verdict: VerdictLabel | None = Field(

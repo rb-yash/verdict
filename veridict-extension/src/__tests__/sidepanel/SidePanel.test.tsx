@@ -1,25 +1,34 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { SidePanel } from "@/sidepanel/components/SidePanel";
 import { useAnalysisStore } from "@/sidepanel/store";
 import type { Claim, ClaimVerificationResult } from "@/types";
 
-// Track registered listeners for testing
-let messageListeners: Array<(message: { type: string; payload: unknown }) => void> = [];
+// Track port message listeners
+let portListeners: Array<(message: { type: string; payload: unknown }) => void> = [];
+const mockDisconnect = vi.fn();
 
 vi.stubGlobal("chrome", {
   runtime: {
-    onMessage: {
-      addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-        messageListeners.push(listener);
-      }),
-      removeListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-        messageListeners = messageListeners.filter((l) => l !== listener);
-      }),
-    },
+    connect: vi.fn(() => ({
+      onMessage: {
+        addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
+          portListeners.push(listener);
+        }),
+      },
+      disconnect: mockDisconnect,
+    })),
+    sendMessage: vi.fn(),
+    openOptionsPage: vi.fn(),
   },
 });
+
+function sendPortMessage(message: { type: string; payload: unknown }) {
+  for (const listener of portListeners) {
+    listener(message);
+  }
+}
 
 const makeClaim = (id: string): Claim => ({
   id,
@@ -47,28 +56,32 @@ const makeVerification = (claimId: string): ClaimVerificationResult => ({
 });
 
 beforeEach(() => {
-  messageListeners = [];
+  portListeners = [];
   vi.clearAllMocks();
-  // Re-stub after clearAllMocks
   vi.stubGlobal("chrome", {
     runtime: {
-      onMessage: {
-        addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-          messageListeners.push(listener);
-        }),
-        removeListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
-          messageListeners = messageListeners.filter((l) => l !== listener);
-        }),
-      },
+      connect: vi.fn(() => ({
+        onMessage: {
+          addListener: vi.fn((listener: (message: { type: string; payload: unknown }) => void) => {
+            portListeners.push(listener);
+          }),
+        },
+        disconnect: mockDisconnect,
+      })),
+      sendMessage: vi.fn(),
+      openOptionsPage: vi.fn(),
     },
   });
   useAnalysisStore.getState().reset();
 });
 
 describe("SidePanel", () => {
-  it("shows idle placeholder when status is idle", () => {
+  it("shows idle placeholder when status is idle and enabled", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+    });
     render(<SidePanel />);
-    expect(screen.getByText(/open an article page/i)).toBeInTheDocument();
+    expect(screen.getByText(/ready to fact-check/i)).toBeInTheDocument();
   });
 
   it("renders status bar and claim list after startAnalysis", () => {
@@ -84,7 +97,7 @@ describe("SidePanel", () => {
       useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
     });
     render(<SidePanel />);
-    expect(screen.getByText(/extracting claims from article/i)).toBeInTheDocument();
+    expect(screen.getByText(/analyzing article content/i)).toBeInTheDocument();
   });
 
   it("renders claim cards when claims are present", () => {
@@ -111,7 +124,7 @@ describe("SidePanel", () => {
       useAnalysisStore.getState().handleSSEEvent("analysis.completed", {
         summary: {
           overview: "The article is mostly accurate.",
-          verdictCounts: { supported: 3, partially_supported: 0, questionable: 0, likely_false: 0, not_fact_checkable: 0, outdated: 0 },
+          verdictCounts: { supported: 3 },
           dominantVerdict: "supported",
         },
       });
@@ -120,35 +133,122 @@ describe("SidePanel", () => {
     expect(screen.getByText(/The article is mostly accurate./)).toBeInTheDocument();
   });
 
-  it("processes ANALYSIS_EVENT messages from background", () => {
+  it("processes ANALYSIS_EVENT messages via port", () => {
     act(() => {
       useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
     });
     render(<SidePanel />);
 
     act(() => {
-      // Simulate background SW sending an SSE event
-      for (const listener of messageListeners) {
-        listener({
-          type: "ANALYSIS_EVENT",
-          payload: { event: "claims.extracted", data: { claims: [makeClaim("c1")] } },
-        });
-      }
+      sendPortMessage({
+        type: "ANALYSIS_EVENT",
+        payload: { event: "claims.extracted", data: { claims: [makeClaim("c1")] } },
+      });
     });
 
     expect(screen.getByText("Claim text for c1")).toBeInTheDocument();
   });
 
-  it("processes TOGGLE_CHANGED messages from background", () => {
+  it("processes TOGGLE_CHANGED messages via port", () => {
     render(<SidePanel />);
 
     act(() => {
-      for (const listener of messageListeners) {
-        listener({ type: "TOGGLE_CHANGED", payload: { enabled: true } });
-      }
+      sendPortMessage({ type: "TOGGLE_CHANGED", payload: { enabled: true } });
     });
 
     expect(useAnalysisStore.getState().enabled).toBe(true);
+  });
+
+  it("processes TAB_CHANGED message and resets to idle", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({ type: "TAB_CHANGED", payload: { url: "https://other.com" } });
+    });
+
+    // After reset with enabled=true, should show idle with analyze button
+    // But reset sets enabled back to false (initial state)
+    expect(useAnalysisStore.getState().status).toBe("idle");
+  });
+
+  it("processes CACHE_HIT message with claims and summary", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({
+        type: "CACHE_HIT",
+        payload: {
+          claims: [makeClaim("c1")],
+          summary: {
+            overview: "Cached analysis result",
+            verdictCounts: { supported: 1 },
+            dominantVerdict: "supported",
+          },
+        },
+      });
+    });
+
+    expect(screen.getByText("Claim text for c1")).toBeInTheDocument();
+    expect(screen.getByText(/Cached analysis result/)).toBeInTheDocument();
+  });
+
+  it("processes CACHE_HIT with only summary (no claims)", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+    });
+    render(<SidePanel />);
+
+    act(() => {
+      sendPortMessage({
+        type: "CACHE_HIT",
+        payload: {
+          summary: {
+            overview: "Summary only",
+            verdictCounts: { supported: 1 },
+            dominantVerdict: "supported",
+          },
+        },
+      });
+    });
+
+    expect(screen.getByText(/Summary only/)).toBeInTheDocument();
+  });
+
+  it("error retry button resets and sends RETRY_ANALYSIS", () => {
+    act(() => {
+      useAnalysisStore.getState().startAnalysis("https://example.com", "hash", "en");
+      useAnalysisStore.getState().handleSSEEvent("analysis.failed", { message: "Server down" });
+    });
+    render(<SidePanel />);
+
+    const retryButton = screen.getByRole("button", { name: /try again/i });
+    act(() => {
+      retryButton.click();
+    });
+
+    expect(useAnalysisStore.getState().status).toBe("idle");
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: "RETRY_ANALYSIS" });
+  });
+
+  it("analyze button sends RETRY_ANALYSIS message", () => {
+    act(() => {
+      useAnalysisStore.getState().setEnabled(true);
+    });
+    render(<SidePanel />);
+
+    const analyzeButton = screen.getByRole("button", { name: /analyze this page/i });
+    act(() => {
+      analyzeButton.click();
+    });
+
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: "RETRY_ANALYSIS" });
   });
 
   it("renders verification verdict for a claim", () => {
@@ -157,6 +257,6 @@ describe("SidePanel", () => {
       useAnalysisStore.getState().handleSSEEvent("claim.verified", { result: makeVerification("c1") });
     });
     render(<SidePanel />);
-    expect(screen.getByText("Supported")).toBeInTheDocument();
+    expect(screen.getByText(/Supported/)).toBeInTheDocument();
   });
 });

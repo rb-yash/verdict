@@ -149,7 +149,7 @@ evals/
   - `requirements.txt` — pinned versions from TECH_SPEC
 - **PRD coverage:** Section 4 (backend exists and is reachable)
 - **TECH_SPEC ref:** Sections 4, 14
-- **Done when:** `uvicorn app.main:app --reload` starts; `curl localhost:8000/health` returns `{"status":"ok"}`
+- **Done when:** `uvicorn app.main:app --reload` starts; `curl localhost:52419/health` returns `{"status":"ok"}`
 
 ### Slice 2.2 — Extension scaffold
 - **What:** Chrome MV3 extension that loads without errors

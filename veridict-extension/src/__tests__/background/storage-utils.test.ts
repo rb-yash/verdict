@@ -65,7 +65,7 @@ describe("setEnabledState / getEnabledState", () => {
 
 describe("getBackendUrl", () => {
   it("returns hardcoded localhost URL", () => {
-    expect(getBackendUrl()).toBe("http://localhost:8000");
+    expect(getBackendUrl()).toBe("http://localhost:52419");
   });
 });
 

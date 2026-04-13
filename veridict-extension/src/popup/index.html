@@ -1,25 +1,125 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>Veridict</title>
-    <style>
-      body { font-family: system-ui, sans-serif; width: 240px; padding: 16px; margin: 0; }
-      h1 { font-size: 16px; margin: 0 0 12px; }
-      .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-      button { width: 100%; padding: 8px; background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
-      button:hover { background: #1d4ed8; }
-      #version { font-size: 11px; color: #9ca3af; text-align: center; margin-top: 8px; }
-    </style>
-  </head>
-  <body>
+<head>
+  <meta charset="UTF-8" />
+  <title>Veridict</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      width: 260px;
+      padding: 20px;
+      background: #F9FAFB;
+      color: #111827;
+      -webkit-font-smoothing: antialiased;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .header svg { color: #4F46E5; }
+    .header h1 { font-size: 17px; font-weight: 700; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: white;
+      border-radius: 10px;
+      border: 1px solid #E5E7EB;
+      margin-bottom: 12px;
+    }
+    .toggle-label { font-size: 13px; font-weight: 500; color: #374151; }
+
+    /* iOS-style toggle */
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #D1D5DB;
+      border-radius: 24px;
+      transition: 0.25s;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.25s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .toggle-switch input:checked + .toggle-slider { background: #4F46E5; }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
+
+    .open-btn {
+      width: 100%;
+      padding: 10px;
+      background: #4F46E5;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .open-btn:hover { background: #4338CA; }
+    .open-btn.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      font-size: 11px;
+      color: #9CA3AF;
+    }
+    .footer a { color: #4F46E5; text-decoration: none; font-weight: 500; }
+    .footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 12l2 2 4-4"/>
+      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/>
+    </svg>
     <h1>Veridict</h1>
-    <div class="row">
-      <label for="toggle">Enable fact-checking</label>
+  </div>
+
+  <div class="toggle-row">
+    <span class="toggle-label">Fact-Checking</span>
+    <label class="toggle-switch">
       <input type="checkbox" id="toggle" />
-    </div>
-    <button id="open-panel">Open Veridict Panel</button>
-    <div id="version"></div>
-    <script type="module" src="./main.ts"></script>
-  </body>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+
+  <button id="open-panel" class="open-btn disabled">Open Veridict Panel</button>
+
+  <div class="footer">
+    <span id="version"></span>
+    <a href="#" id="settings-link">Settings</a>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
 </html>

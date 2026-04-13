@@ -171,9 +171,22 @@ function buildSegments(rawText: string): ContentSegment[] {
 async function computeSha256Hex(text: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(text);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  // crypto.subtle requires secure context (HTTPS). Fallback for HTTP pages.
+  if (typeof crypto !== "undefined" && crypto.subtle) {
+    try {
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+    } catch {
+      // Fall through to fallback
+    }
+  }
+  // DJB2 hash fallback
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) {
+    hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash).toString(16).padStart(16, "0");
 }
 
 function extractMetaTag(doc: Document, property: string): string | undefined {

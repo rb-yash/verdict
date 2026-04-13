@@ -9,6 +9,7 @@ const srcDir = resolve(__dirname, "src");
 
 export default defineConfig({
   root: srcDir,
+  publicDir: resolve(__dirname, "public"),
   plugins: [react(), copyManifest()],
   build: {
     target: "esnext",

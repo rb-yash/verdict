@@ -17,7 +17,7 @@ def temporal_weight(pub_date: datetime | None, temporal_scope: str) -> float:
     if pub_date.tzinfo is None:
         pub_date = pub_date.replace(tzinfo=timezone.utc)
 
-    age_days = (now - pub_date).days
+    age_days = max(0, (now - pub_date).days)
     age_years = age_days / 365.25
 
     if temporal_scope == "forecast":

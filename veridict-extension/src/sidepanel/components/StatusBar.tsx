@@ -6,26 +6,43 @@ interface Props {
 
 export function StatusBar({ status, progress, url }: Props) {
   const pct = progress.total > 0 ? Math.round((progress.verified / progress.total) * 100) : 0;
-
-  const STATUS_LABELS: Record<string, string> = {
-    idle: "Ready",
-    extracting: "Extracting claims…",
-    verifying: `Verifying ${progress.verified}/${progress.total} claims`,
-    complete: "Complete",
-    error: "Error",
-  };
+  const isVerifying = status === "verifying";
+  const isComplete = status === "complete";
 
   return (
-    <div style={{ padding: "8px 12px", borderBottom: "1px solid #e5e7eb", fontSize: 12 }}>
-      <div style={{ color: "#6b7280", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {url ?? "No page"}
+    <div className="vd-status">
+      <div className="vd-status-url">{url ?? "No page"}</div>
+      <div className="vd-status-text">
+        {status === "extracting" && (
+          <>
+            <span className="vd-spinner" />
+            Extracting claims...
+          </>
+        )}
+        {isVerifying && (
+          <>
+            <span className="vd-spinner" />
+            {progress.verified} of {progress.total} claims verified
+          </>
+        )}
+        {isComplete && (
+          <>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+            Complete — {progress.total} claims checked
+          </>
+        )}
+        {status === "error" && (
+          <>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+            Error
+          </>
+        )}
+        {status === "idle" && "Ready"}
+        {!["extracting", "verifying", "complete", "error", "idle"].includes(status) && status}
       </div>
-      <div style={{ marginTop: 4, color: "#374151", fontWeight: 500 }}>
-        {STATUS_LABELS[status] ?? status}
-      </div>
-      {(status === "verifying" || status === "complete") && progress.total > 0 && (
-        <div style={{ marginTop: 4, height: 4, background: "#e5e7eb", borderRadius: 2 }}>
-          <div style={{ width: `${pct}%`, height: "100%", background: "#2563eb", borderRadius: 2, transition: "width 0.3s" }} />
+      {(isVerifying || isComplete) && progress.total > 0 && (
+        <div className="vd-progress-bar">
+          <div className={`vd-progress-fill ${isVerifying ? "animating" : ""}`} style={{ width: `${pct}%` }} />
         </div>
       )}
     </div>

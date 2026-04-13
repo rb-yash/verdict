@@ -40,11 +40,12 @@ async def test_replay_stream_requires_auth(client):
 async def test_replay_stream_replays_events_after_last_id(client):
     from app.api.routes.analyze import _event_store
 
-    _event_store["test-id"] = [
+    import time
+    _event_store["test-id"] = ([
         {"id": 1, "event": "analysis.started", "data": {"analysisId": "test-id"}},
         {"id": 2, "event": "claims.extracted", "data": {"analysisId": "test-id", "claims": []}},
         {"id": 3, "event": "analysis.completed", "data": {"analysisId": "test-id"}},
-    ]
+    ], time.time())
 
     response = await client.get(
         "/api/v1/analysis/test-id/stream?last_event_id=1",
@@ -72,7 +73,8 @@ async def test_get_analysis_requires_auth(client):
 async def test_get_analysis_returns_result(client):
     from app.api.routes.analyze import _analysis_results
 
-    _analysis_results["test-id"] = {"status": "completed", "data": {"analysisId": "test-id"}}
+    import time
+    _analysis_results["test-id"] = ({"status": "completed", "data": {"analysisId": "test-id"}}, time.time())
 
     response = await client.get("/api/v1/analysis/test-id", headers=VALID_HEADERS)
     assert response.status_code == 200

@@ -35,10 +35,11 @@ async def aggregate_summary(
     if not results:
         overview = "No claims were verified for this article."
     else:
-        results_json = json.dumps([
+        results_data = [
             {"verdict": r.verdict, "explanation": (r.explanation or "")[:100]}
             for r in results if r.verdict
-        ])
+        ]
+        results_json = json.dumps(results_data)
         try:
             resp = await llm_router.complete_json(
                 TaskType.SUMMARY,

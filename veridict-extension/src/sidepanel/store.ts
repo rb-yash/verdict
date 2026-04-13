@@ -66,7 +66,11 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
           const payload = data as { claims: Claim[] };
           return {
             claims: payload.claims,
-            progress: { extracted: payload.claims.length, verified: 0, total: payload.claims.length },
+            progress: {
+              extracted: payload.claims.length,
+              verified: state.verifications.size,  // preserve existing verifications
+              total: payload.claims.length
+            },
             status: "verifying",
           };
         }
@@ -96,6 +100,7 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
         }
 
         default:
+          console.warn("[veridict:store] Unknown SSE event type:", eventType);
           return {};
       }
     });

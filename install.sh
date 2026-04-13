@@ -24,7 +24,7 @@ BACKEND_DIR="${INSTALL_DIR}/backend"
 VENV_DIR="${INSTALL_DIR}/venv"
 EXT_DIR="${SCRIPT_DIR}/veridict-extension"
 DIST_DIR="${EXT_DIR}/dist"
-PORT=8000
+PORT=52419
 SERVICE_NAME="com.veridict.backend"
 
 # ── Colours ──────────────────────────────────────────────────────────────────

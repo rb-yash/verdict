@@ -2355,7 +2355,7 @@ app.add_middleware(
 ```json
 {
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.veridict.app https://localhost:8000"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src https://api.veridict.app https://localhost:52419"
   }
 }
 ```
@@ -2616,7 +2616,7 @@ A custom Vite plugin (`scripts/copy-manifest.ts`) copies `public/manifest.json` 
 pnpm dev        # vite build --watch --mode development
 
 # Backend
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 52419
 ```
 
 ---

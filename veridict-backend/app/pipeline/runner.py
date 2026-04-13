@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import logging
 import uuid
 from dataclasses import dataclass, field
 from typing import AsyncIterator, Any
@@ -16,6 +17,8 @@ from app.pipeline.retrieve import retrieve_evidence
 from app.pipeline.verify import verify_claims
 from app.pipeline.aggregate import aggregate_summary
 from openai import AsyncOpenAI
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -68,14 +71,15 @@ async def run_analysis(
     try:
         claims = await extract_claims(content, llm_router)
         claims = await deduplicate_claims(claims, openai_client)
-    except Exception:
+    except Exception as e:
+        log.error("Claim extraction chunk failed: %s", e)
         claims = []
 
     # Stage 3: Rank
     try:
         claims = await rank_claims(claims, llm_router)
-    except Exception:
-        pass
+    except Exception as e:
+        log.error("Claim ranking failed: %s", e)
 
     # Event 2: claims.extracted
     yield make_event("claims.extracted", {
@@ -97,11 +101,15 @@ async def run_analysis(
                 )
             else:
                 evidence = []
-        except Exception:
+        except Exception as e:
+            log.error("Evidence retrieval failed for claim %s: %s", claim.id, e)
             evidence = []
         evidence_map[claim.id] = evidence
 
-    await asyncio.gather(*[fetch_and_store(c) for c in claims])
+    gather_results = await asyncio.gather(*[fetch_and_store(c) for c in claims], return_exceptions=True)
+    for r in gather_results:
+        if isinstance(r, Exception):
+            log.error("Evidence fetch task failed: %s", r)
 
     # Emit verification_started events
     for claim in claims:
@@ -123,7 +131,8 @@ async def run_analysis(
     # Stage 7: Aggregate
     try:
         summary = await aggregate_summary(results, llm_router)
-    except Exception:
+    except Exception as e:
+        log.error("Aggregation failed: %s", e)
         from app.schemas.claims import VerdictLabel
         summary = AnalysisSummary(
             overview="Analysis completed.",
